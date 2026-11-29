@@ -4,7 +4,12 @@ const ALLOWED_KEYS = ['warmup_enabled', 'warmup_day', 'daily_limit', 'min_delay'
 
 const SettingService = {
   getAll() {
-    return SettingModel.getAll();
+    const all = SettingModel.getAll();
+    const out = {};
+    for (const [k, v] of Object.entries(all)) {
+      if (!k.startsWith('panel_')) out[k] = v;
+    }
+    return out;
   },
 
   update(key, value) {

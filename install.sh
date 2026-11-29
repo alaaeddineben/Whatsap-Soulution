@@ -28,12 +28,12 @@ run_as_app_user() {
   fi
 }
 
-echo "=== [1/6] Installation des prérequis système ==="
+echo "=== [1/7] Installation des prérequis système ==="
 export DEBIAN_FRONTEND=noninteractive
 $SUDO apt-get update -y
 $SUDO apt-get install -y curl wget git ca-certificates gnupg poppler-utils tesseract-ocr python3
 
-echo "=== [2/6] Installation de Node.js 22 ==="
+echo "=== [2/7] Installation de Node.js 22 ==="
 if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/v\([0-9]*\).*/\1/')" -lt 22 ]; then
   curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource_setup.sh
   if [ -n "$SUDO" ]; then $SUDO -E bash /tmp/nodesource_setup.sh; else bash /tmp/nodesource_setup.sh; fi
@@ -42,7 +42,7 @@ if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/v\([0-9]*\).*/\1/'
 fi
 echo "Node: $(node -v) | NPM: $(npm -v)"
 
-echo "=== [3/6] Installation de Google Chrome / Chromium ==="
+echo "=== [3/7] Installation de Google Chrome / Chromium ==="
 CHROME_BIN=""
 for p in /usr/bin/google-chrome /usr/bin/chromium /usr/bin/chromium-browser; do
   if [ -x "$p" ]; then CHROME_BIN="$p"; break; fi
@@ -64,7 +64,7 @@ if [ -z "$CHROME_BIN" ]; then
 fi
 echo "Navigateur détecté : $CHROME_BIN"
 
-echo "=== [4/6] Téléchargement de Whatsap Soulution ==="
+echo "=== [4/7] Téléchargement de Whatsap Soulution ==="
 if [ -d "$APP_DIR/.git" ]; then
   run_as_app_user "git -C '$APP_DIR' pull --ff-only || true"
 else
@@ -84,10 +84,56 @@ EOF
   $SUDO chown "$RUN_USER:$RUN_USER" "$APP_DIR/.env"
 fi
 
-echo "=== [5/6] Installation des dépendances npm ==="
+echo "=== [5/7] Installation des dépendances npm ==="
 run_as_app_user "cd '$APP_DIR' && npm install --ignore-scripts"
 
-echo "=== [6/6] Configuration du service systemd ==="
+echo "=== [6/7] Configuration de l'accès administrateur ==="
+ADMIN_USER="${ADMIN_USER:-}"
+ADMIN_PASS="${ADMIN_PASS:-}"
+
+if [ -z "$ADMIN_USER" ] && [ -r /dev/tty ]; then
+  while true; do
+    printf "Choisissez le nom d'utilisateur admin [admin] : " > /dev/tty
+    IFS= read -r ADMIN_USER < /dev/tty || true
+    ADMIN_USER="${ADMIN_USER:-admin}"
+    if [ "${#ADMIN_USER}" -ge 2 ]; then
+      break
+    fi
+    echo "Le nom d'utilisateur doit contenir au moins 2 caractères." > /dev/tty
+  done
+fi
+
+if [ -z "$ADMIN_PASS" ] && [ -r /dev/tty ]; then
+  while true; do
+    printf "Choisissez le mot de passe admin (min. 4 caractères) : " > /dev/tty
+    IFS= read -rs ADMIN_PASS < /dev/tty || true
+    echo "" > /dev/tty
+    if [ "${#ADMIN_PASS}" -lt 4 ]; then
+      echo "Le mot de passe doit contenir au moins 4 caractères." > /dev/tty
+      continue
+    fi
+    printf "Confirmez le mot de passe admin : " > /dev/tty
+    IFS= read -rs ADMIN_PASS_CONFIRM < /dev/tty || true
+    echo "" > /dev/tty
+    if [ "$ADMIN_PASS" = "$ADMIN_PASS_CONFIRM" ]; then
+      break
+    fi
+    echo "Les mots de passe ne correspondent pas, veuillez réessayer." > /dev/tty
+  done
+fi
+
+ADMIN_USER="${ADMIN_USER:-admin}"
+if [ -z "$ADMIN_PASS" ]; then
+  ADMIN_PASS="admin123"
+  echo "Mode non-interactif détecté — mot de passe par défaut appliqué (modifiez-le depuis votre Profil)."
+fi
+
+B64_USER="$(printf '%s' "$ADMIN_USER" | base64 -w0)"
+B64_PASS="$(printf '%s' "$ADMIN_PASS" | base64 -w0)"
+run_as_app_user "cd '$APP_DIR' && PANEL_USER_B64='$B64_USER' PANEL_PASS_B64='$B64_PASS' node --experimental-sqlite src/utils/set-admin.js"
+unset ADMIN_PASS ADMIN_PASS_CONFIRM B64_PASS
+
+echo "=== [7/7] Configuration du service systemd ==="
 cat <<EOF > /tmp/whatsap-soulution.service
 [Unit]
 Description=Whatsap Soulution - Panneau d'automatisation WhatsApp
@@ -127,5 +173,6 @@ echo "======================================================"
 echo " Whatsap Soulution installé et démarré avec succès !"
 echo " État du service : $($SUDO systemctl is-active whatsap-soulution || true)"
 echo " Panneau web     : http://$SERVER_IP:$PORT"
+echo " Identifiant     : $ADMIN_USER"
 echo " Logs en direct  : sudo journalctl -u whatsap-soulution -f"
 echo "======================================================"

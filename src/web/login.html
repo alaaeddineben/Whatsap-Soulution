@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+  <title>Connexion — WA Automatisation</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+    :root{
+      --bg:#0e0f12;--s1:#141519;--s2:#1a1c22;--b1:#252830;--b2:#2e3140;
+      --amber:#f0a500;--amber2:#ffc444;--amberg:rgba(240,165,0,.1);
+      --red:#e05555;--green:#3ec97a;--t1:#eceef5;--t2:#9499a8;--t3:#52566a;
+      --font:'Sora',sans-serif;--mono:'JetBrains Mono',monospace;
+    }
+    html,body{height:100%;-webkit-font-smoothing:antialiased}
+    body{
+      background:radial-gradient(circle at 20% 20%, rgba(240,165,0,.07), transparent 45%), var(--bg);
+      color:var(--t1);font-family:var(--font);font-size:13px;
+      display:flex;align-items:center;justify-content:center;padding:20px;
+    }
+    .login-card{
+      width:100%;max-width:400px;background:var(--s1);
+      border:1px solid var(--b1);border-radius:10px;padding:28px 26px;
+      box-shadow:0 24px 60px rgba(0,0,0,.55);
+    }
+    .brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+    .brand-icon{
+      width:40px;height:40px;background:var(--amber);border-radius:9px;
+      display:flex;align-items:center;justify-content:center;
+      font-size:20px;color:#111;flex-shrink:0;
+      box-shadow:0 0 18px rgba(240,165,0,.28);
+    }
+    .brand-title{font-size:16px;font-weight:700;letter-spacing:-.3px}
+    .brand-sub{font-size:11px;color:var(--t3);font-family:var(--mono);margin-top:2px}
+    .fg{margin-bottom:14px}
+    .fl{display:block;font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.7px;color:var(--t3);margin-bottom:6px}
+    .inp-wrap{position:relative;display:flex;align-items:center}
+    .fi{
+      width:100%;background:var(--bg);border:1px solid var(--b1);border-radius:6px;
+      color:var(--t1);font-family:var(--font);font-size:13px;padding:10px 12px;
+      outline:none;transition:border-color .15s,box-shadow .15s;
+    }
+    .fi:focus{border-color:var(--amber);box-shadow:0 0 0 3px var(--amberg)}
+    .eye-btn{
+      position:absolute;right:8px;background:none;border:none;color:var(--t3);
+      cursor:pointer;font-size:15px;padding:4px 6px;
+    }
+    .eye-btn:hover{color:var(--amber)}
+    .btn{
+      width:100%;padding:11px 16px;border-radius:6px;border:none;cursor:pointer;
+      background:var(--amber);color:#111;font-family:var(--font);font-size:13px;font-weight:700;
+      transition:all .15s;margin-top:4px;
+    }
+    .btn:hover{background:var(--amber2);box-shadow:0 0 18px rgba(240,165,0,.25)}
+    .btn:disabled{opacity:.5;cursor:not-allowed}
+    .alert{
+      padding:10px 12px;border-radius:6px;font-size:12px;font-family:var(--mono);
+      margin-bottom:14px;background:rgba(224,85,85,.1);
+      border:1px solid rgba(224,85,85,.25);color:var(--red);display:none;
+    }
+    .foot{margin-top:18px;text-align:center;font-size:11px;color:var(--t3);font-family:var(--mono)}
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="brand">
+      <div class="brand-icon">🔒</div>
+      <div>
+        <div class="brand-title">WA Automatisation</div>
+        <div class="brand-sub">ACCÈS PROTÉGÉ PAR MOT DE PASSE</div>
+      </div>
+    </div>
+
+    <div class="alert" id="login-err"></div>
+
+    <form id="login-form" onsubmit="doLogin(event)">
+      <div class="fg">
+        <label class="fl" for="username">Nom d'utilisateur</label>
+        <input class="fi" id="username" name="username" type="text" autocomplete="username" required autofocus placeholder="Entrez votre identifiant"/>
+      </div>
+      <div class="fg">
+        <label class="fl" for="password">Mot de passe</label>
+        <div class="inp-wrap">
+          <input class="fi" id="password" name="password" type="password" autocomplete="current-password" required placeholder="Entrez votre mot de passe" style="padding-right:38px"/>
+          <button type="button" class="eye-btn" onclick="togglePass()" title="Afficher / masquer">👁</button>
+        </div>
+      </div>
+      <button class="btn" id="login-btn" type="submit">Se connecter →</button>
+    </form>
+
+    <div class="foot">Session sécurisée · Modifiable depuis votre Profil</div>
+  </div>
+
+  <script>
+    function togglePass() {
+      const p = document.getElementById('password');
+      p.type = p.type === 'password' ? 'text' : 'password';
+    }
+    async function doLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('login-err');
+      const btn = document.getElementById('login-btn');
+      errEl.style.display = 'none';
+      btn.disabled = true;
+      btn.textContent = 'Connexion...';
+      try {
+        const res = await fetch('/api/panel-auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username: document.getElementById('username').value.trim(),
+            password: document.getElementById('password').value,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) {
+          throw new Error(data.error || 'Identifiants invalides');
+        }
+        window.location.replace('/');
+      } catch (err) {
+        errEl.textContent = '✕ ' + err.message;
+        errEl.style.display = 'block';
+        btn.disabled = false;
+        btn.textContent = 'Se connecter →';
+      }
+    }
+  </script>
+</body>
+</html>

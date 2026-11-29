@@ -357,6 +357,7 @@
       <div class="nav-sect">Système</div>
       <div class="nav-item" data-page="logs"><span class="ni">▤</span>Journaux</div>
       <div class="nav-item" data-page="settings"><span class="ni">◧</span>Paramètres</div>
+      <div class="nav-item" data-page="profile"><span class="ni">👤</span>Profil</div>
     </nav>
     <div class="sb-foot">
       <div class="dot" id="sdot"></div>
@@ -371,10 +372,14 @@
         <span class="xsm" id="topbar-server-clock" style="color:var(--t2)">🕒 Serveur : —</span>
         <span class="xsm" id="topbar-account-clock" style="color:var(--amber);display:none"></span>
       </div>
-      <a href="https://www.r10.net/profil/107948-orhanbektas.html" target="_blank" class="r10-btn">
-        <span class="r10-icon">R</span>
-        <span>R10 · @orhanbektas</span>
-      </a>
+      <div class="flex ic g8">
+        <button class="btn btn-g sm" id="topbar-user-btn" onclick="goto('profile')" title="Ouvrir mon profil">👤 <span id="topbar-username">admin</span></button>
+        <button class="btn btn-d sm" onclick="logoutPanel()" title="Se déconnecter">Déconnexion</button>
+        <a href="https://www.r10.net/profil/107948-orhanbektas.html" target="_blank" class="r10-btn">
+          <span class="r10-icon">R</span>
+          <span>R10 · @orhanbektas</span>
+        </a>
+      </div>
     </div>
 
     <!-- Dashboard -->
@@ -659,6 +664,40 @@
       </div>
     </div>
 
+    <!-- Profile -->
+    <div id="page-profile" class="page">
+      <div class="ph">
+        <div><h1>Profil &amp; Sécurité</h1><p>Modifier votre identifiant et votre mot de passe d'accès au panneau</p></div>
+        <div class="ph-r">
+          <button class="btn btn-d sm" onclick="logoutPanel()">Se déconnecter</button>
+        </div>
+      </div>
+      <div class="card" style="max-width:480px">
+        <div class="card-hd">
+          <span class="card-ttl">Identifiants du panneau</span>
+          <span class="badge ba" id="p-current-badge">👤 —</span>
+        </div>
+        <div id="profile-alert"></div>
+        <div class="fg">
+          <label class="fl">Mot de passe actuel (obligatoire)</label>
+          <input class="fi" id="p-cur-pass" type="password" autocomplete="current-password" placeholder="Entrez votre mot de passe actuel"/>
+        </div>
+        <div class="fg">
+          <label class="fl">Nom d'utilisateur</label>
+          <input class="fi" id="p-new-user" type="text" autocomplete="username" placeholder="Nom d'utilisateur"/>
+        </div>
+        <div class="fg">
+          <label class="fl">Nouveau mot de passe (optionnel)</label>
+          <input class="fi" id="p-new-pass" type="password" autocomplete="new-password" placeholder="Laisser vide pour conserver l'actuel"/>
+        </div>
+        <div class="fg">
+          <label class="fl">Confirmer le nouveau mot de passe</label>
+          <input class="fi" id="p-confirm-pass" type="password" autocomplete="new-password" placeholder="Confirmez le nouveau mot de passe"/>
+        </div>
+        <button class="btn btn-p" onclick="saveProfile()">Enregistrer le profil</button>
+      </div>
+    </div>
+
   </main>
 </div>
 
@@ -860,6 +899,6 @@
   </div>
 </div>
 
-<script src="/app.js?v=13"></script>
+<script src="/app.js?v=14"></script>
 </body>
 </html>

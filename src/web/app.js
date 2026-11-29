@@ -260,7 +260,7 @@ function goto(page) {
   curPage = page;
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === page));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${page}`));
-  ({ dashboard: loadDashboard, auth: loadAuthStatus, chats: loadChats, contacts: loadContacts, send: loadAuthStatus, campaigns: loadCampaigns, logs: loadLogs, settings: loadSettings })[page]?.();
+  ({ dashboard: loadDashboard, auth: loadAuthStatus, chats: loadChats, contacts: loadContacts, send: loadAuthStatus, campaigns: loadCampaigns, logs: loadLogs, settings: loadSettings, profile: loadProfile })[page]?.();
 }
 
 // ── API ──────────────────────────────────────────────────────
@@ -268,6 +268,10 @@ async function api(method, path, body) {
   const opts = { method, headers: { 'Content-Type': 'application/json' } };
   if (body) opts.body = JSON.stringify(body);
   const res = await fetch('/api' + path, opts);
+  if (res.status === 401 && !String(path).startsWith('/panel-auth/login')) {
+    window.location.href = '/login';
+    throw new Error('Authentification requise');
+  }
   const data = await res.json();
   if (!data.success) throw new Error(data.error || 'Erreur API');
   return data;
@@ -1003,7 +1007,7 @@ function debounce(fn, ms) {
 
 // ── Init ─────────────────────────────────────────────────────
 (async () => {
-  await Promise.all([syncServerClock(), loadAuthStatus()]);
+  await Promise.all([loadPanelUser(), syncServerClock(), loadAuthStatus()]);
   loadDashboard();
 })();
 
@@ -1349,3 +1353,80 @@ function onLiveChatMessage(msg) {
     }
   }
 }
+
+// ── Profil & Authentification Panneau ────────────────────────
+let currentPanelUser = '';
+
+async function loadPanelUser() {
+  try {
+    const d = await api('GET', '/panel-auth/me');
+    if (d.username) {
+      currentPanelUser = d.username;
+      set('topbar-username', d.username);
+      set('p-current-badge', '👤 ' + d.username);
+      const inp = document.getElementById('p-new-user');
+      if (inp && !inp.value) inp.value = d.username;
+    }
+  } catch (_) {}
+}
+
+async function loadProfile() {
+  await loadPanelUser();
+  const inp = document.getElementById('p-new-user');
+  if (inp && currentPanelUser) inp.value = currentPanelUser;
+  const cur = document.getElementById('p-cur-pass');
+  const np = document.getElementById('p-new-pass');
+  const cp = document.getElementById('p-confirm-pass');
+  if (cur) cur.value = '';
+  if (np) np.value = '';
+  if (cp) cp.value = '';
+}
+
+async function saveProfile() {
+  const currentPassword = document.getElementById('p-cur-pass')?.value || '';
+  const newUsername = (document.getElementById('p-new-user')?.value || '').trim();
+  const newPassword = document.getElementById('p-new-pass')?.value || '';
+  const confirmPassword = document.getElementById('p-confirm-pass')?.value || '';
+
+  if (!currentPassword) {
+    return showAlert('profile-alert', 'err', '✕ Veuillez saisir votre mot de passe actuel');
+  }
+  if (!newUsername || newUsername.length < 2) {
+    return showAlert('profile-alert', 'err', "✕ Le nom d'utilisateur doit contenir au moins 2 caractères");
+  }
+  if (newPassword && newPassword.length < 4) {
+    return showAlert('profile-alert', 'err', '✕ Le nouveau mot de passe doit contenir au moins 4 caractères');
+  }
+  if (newPassword && newPassword !== confirmPassword) {
+    return showAlert('profile-alert', 'err', '✕ Les nouveaux mots de passe ne correspondent pas');
+  }
+
+  try {
+    const d = await api('PUT', '/panel-auth/profile', {
+      currentPassword,
+      newUsername,
+      newPassword,
+      confirmPassword,
+    });
+    currentPanelUser = d.username || newUsername;
+    set('topbar-username', currentPanelUser);
+    set('p-current-badge', '👤 ' + currentPanelUser);
+    document.getElementById('p-cur-pass').value = '';
+    document.getElementById('p-new-pass').value = '';
+    document.getElementById('p-confirm-pass').value = '';
+    showAlert('profile-alert', 'ok', '✓ ' + (d.message || 'Profil mis à jour'));
+  } catch (e) {
+    showAlert('profile-alert', 'err', '✕ ' + e.message);
+  }
+}
+
+async function logoutPanel() {
+  try { await fetch('/api/panel-auth/logout', { method: 'POST' }); } catch (_) {}
+  window.location.href = '/login';
+}
+
+socket.on('connect_error', (err) => {
+  if (err && /Authentification requise/i.test(err.message || '')) {
+    window.location.href = '/login';
+  }
+});

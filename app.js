@@ -13,6 +13,14 @@ const waClient = require('./src/core/whatsapp-client');
 const queueEngine = require('./src/core/queue-engine');
 const scheduler = require('./src/core/scheduler');
 
+const panelAuthRoutes = require('./src/routes/panel-auth.routes');
+const {
+  ensureDefaultAdmin,
+  getSessionFromRequest,
+  requirePanelAuthApi,
+  requirePanelAuthSocket,
+} = require('./src/middleware/panel-auth');
+
 const authRoutes = require('./src/routes/auth.routes');
 const contactRoutes = require('./src/routes/contact.routes');
 const messageRoutes = require('./src/routes/message.routes');
@@ -29,6 +37,7 @@ const { errorHandler } = require('./src/middleware/error-handler');
 
 // DB
 runMigrations();
+ensureDefaultAdmin();
 logger.info('Database migrations complete');
 
 // Express
@@ -38,7 +47,16 @@ const io = new Server(server, { cors: { origin: '*' } });
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-app.use(express.static(path.join(__dirname, 'src/web')));
+
+// Public panel login endpoints & page
+app.use('/api/panel-auth', panelAuthRoutes);
+app.get('/login', (req, res) => {
+  if (getSessionFromRequest(req)) return res.redirect('/');
+  res.sendFile(path.join(__dirname, 'src/web/login.html'));
+});
+
+// Require valid panel session for all other API endpoints
+app.use('/api', requirePanelAuthApi);
 
 // API Routes
 app.use('/api/auth', authRoutes);
@@ -49,6 +67,17 @@ app.use('/api/logs', logRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/chats', chatRoutes);
 
+// Protect index page, SPA routes, and static assets
+app.use((req, res, next) => {
+  if (req.path === '/favicon.ico') return next();
+  if (!getSessionFromRequest(req)) {
+    return res.redirect('/login');
+  }
+  next();
+});
+
+app.use(express.static(path.join(__dirname, 'src/web')));
+
 // SPA fallback
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'src/web/index.html'));
@@ -57,7 +86,8 @@ app.get('*', (req, res) => {
 // Error handler
 app.use(errorHandler);
 
-// Socket.io
+// Socket.io auth & events
+io.use(requirePanelAuthSocket);
 io.on('connection', (socket) => {
   logger.info('Panel client connected');
   const accounts = waClient.listAccounts();
