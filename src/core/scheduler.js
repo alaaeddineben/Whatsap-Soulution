@@ -37,9 +37,8 @@ function activateCampaign(campaign) {
     const db = getDb();
     let phones;
 
-    if (campaign.contact_filter) {
-      // future: filter by tag/group
-      phones = db.prepare('SELECT phone FROM contacts WHERE is_valid = 1').all().map((r) => r.phone);
+    if (campaign.group_id) {
+      phones = db.prepare('SELECT phone FROM contacts WHERE is_valid = 1 AND group_id = ?').all(campaign.group_id).map((r) => r.phone);
     } else {
       phones = db.prepare('SELECT phone FROM contacts WHERE is_valid = 1').all().map((r) => r.phone);
     }

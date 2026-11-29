@@ -4,7 +4,6 @@ const { createContextLogger } = require('../utils/logger');
 
 const log = createContextLogger('anti-ban');
 
-// Warmup schedule: day → max daily messages
 const WARMUP_SCHEDULE = {
   1: 15, 2: 20, 3: 25,
   4: 35, 5: 45, 6: 55, 7: 65,
@@ -26,11 +25,11 @@ function getDailyLimit() {
   return parseInt(SettingModel.get('daily_limit') || '50');
 }
 
-function canSend() {
-  const sentToday = MessageModel.countSentToday();
+function canSend(accountId = null) {
+  const sentToday = MessageModel.countSentToday(accountId);
   const limit = getDailyLimit();
   if (sentToday >= limit) {
-    log.warn(`Daily limit reached: ${sentToday}/${limit}`);
+    log.warn(`Daily limit reached for account #${accountId || 'all'}: ${sentToday}/${limit}`);
     return false;
   }
   return true;
@@ -47,9 +46,6 @@ function getDailyStats() {
   return { sentToday, limit, warmupDay, remaining: Math.max(0, limit - sentToday) };
 }
 
-/**
- * Advance warmup day — call once per midnight (scheduler).
- */
 function advanceWarmupDay() {
   const current = parseInt(SettingModel.get('warmup_day') || '1');
   const next = Math.min(current + 1, 14);

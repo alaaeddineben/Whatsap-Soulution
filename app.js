@@ -19,6 +19,7 @@ const messageRoutes = require('./src/routes/message.routes');
 const campaignRoutes = require('./src/routes/campaign.routes');
 const logRoutes = require('./src/routes/log.routes');
 const settingRoutes = require('./src/routes/setting.routes');
+const chatRoutes = require('./src/routes/chat.routes');
 const { errorHandler } = require('./src/middleware/error-handler');
 
 // Ensure dirs
@@ -46,6 +47,7 @@ app.use('/api/messages', messageRoutes);
 app.use('/api/campaigns', campaignRoutes);
 app.use('/api/logs', logRoutes);
 app.use('/api/settings', settingRoutes);
+app.use('/api/chats', chatRoutes);
 
 // SPA fallback
 app.get('*', (req, res) => {
@@ -58,8 +60,14 @@ app.use(errorHandler);
 // Socket.io
 io.on('connection', (socket) => {
   logger.info('Panel client connected');
-  // Send current state on connect
-  socket.emit('wa:state', { state: waClient.getState() });
+  const accounts = waClient.listAccounts();
+  socket.emit('wa:accounts', { accounts });
+  for (const acc of accounts) {
+    socket.emit('wa:state', { accountId: acc.id, state: acc.state, phoneNumber: acc.phoneNumber, pushname: acc.pushname });
+    if (acc.state === 'QR_PENDING' && (acc.qr || acc.qrDataUrl)) {
+      socket.emit('wa:qr', { accountId: acc.id, qr: acc.qr, qrDataUrl: acc.qrDataUrl });
+    }
+  }
 });
 
 // Inject io into modules
@@ -71,8 +79,8 @@ queueEngine.start();
 scheduler.start();
 
 // Try to restore WA session on startup
-waClient.initialize().catch((err) => {
-  logger.warn('Initial WA connect failed (will retry)', { error: err.message });
+waClient.initAll().catch((err) => {
+  logger.warn('Initial WA connect failed', { error: err.message });
 });
 
 // Graceful shutdown

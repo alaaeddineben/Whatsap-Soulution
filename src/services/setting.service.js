@@ -8,7 +8,7 @@ const SettingService = {
   },
 
   update(key, value) {
-    if (!ALLOWED_KEYS.includes(key)) throw new Error(`Unknown setting key: ${key}`);
+    if (!ALLOWED_KEYS.includes(key)) throw new Error(`Paramètre inconnu : ${key}`);
     SettingModel.set(key, value);
     return { key, value };
   },

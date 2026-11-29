@@ -7,7 +7,7 @@ function requireFields(...fields) {
     if (missing.length) {
       return res.status(400).json({
         success: false,
-        error: `Missing required fields: ${missing.join(', ')}`,
+        error: `Champs obligatoires manquants : ${missing.join(', ')}`,
       });
     }
     next();

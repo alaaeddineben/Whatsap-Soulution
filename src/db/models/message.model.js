@@ -26,13 +26,28 @@ const MessageModel = {
     return res.lastInsertRowid;
   },
 
-  getNextQueued() {
-    return getDb().prepare(`
-      SELECT m.*, c.message_text, c.media_path, c.min_delay, c.max_delay, c.daily_limit
+  getNextQueued(accountId = null) {
+    const db = getDb();
+    if (accountId !== null && accountId !== undefined) {
+      return db.prepare(`
+        SELECT m.*, c.message_text, c.media_path, c.min_delay, c.max_delay, c.daily_limit,
+               COALESCE(c.account_id, 1) as account_id
+        FROM messages m
+        JOIN campaigns c ON m.campaign_id = c.id
+        WHERE m.status IN ('queued', 'retry')
+        AND c.status = 'running'
+        AND COALESCE(c.account_id, 1) = ?
+        ORDER BY m.queued_at ASC
+        LIMIT 1
+      `).get(Number(accountId));
+    }
+    return db.prepare(`
+      SELECT m.*, c.message_text, c.media_path, c.min_delay, c.max_delay, c.daily_limit,
+             COALESCE(c.account_id, 1) as account_id
       FROM messages m
       JOIN campaigns c ON m.campaign_id = c.id
       WHERE m.status IN ('queued', 'retry')
-      AND c.status IN ('running')
+      AND c.status = 'running'
       ORDER BY m.queued_at ASC
       LIMIT 1
     `).get();
@@ -51,8 +66,18 @@ const MessageModel = {
     }
   },
 
-  countSentToday() {
-    return getDb().prepare(`
+  countSentToday(accountId = null) {
+    const db = getDb();
+    if (accountId !== null && accountId !== undefined) {
+      return db.prepare(`
+        SELECT COUNT(*) as count
+        FROM messages m
+        JOIN campaigns c ON m.campaign_id = c.id
+        WHERE m.status = 'sent' AND date(m.sent_at) = date('now')
+        AND COALESCE(c.account_id, 1) = ?
+      `).get(Number(accountId)).count;
+    }
+    return db.prepare(`
       SELECT COUNT(*) as count FROM messages
       WHERE status = 'sent' AND date(sent_at) = date('now')
     `).get().count;
@@ -90,9 +115,10 @@ const MessageModel = {
   getRecent(limit = 10) {
     return getDb().prepare(`
       SELECT m.id, m.contact_phone, m.status, m.queued_at as created_at,
-             c.message_text
+             c.message_text, a.name as account_name
       FROM messages m
       JOIN campaigns c ON m.campaign_id = c.id
+      LEFT JOIN wa_accounts a ON c.account_id = a.id
       WHERE m.status IN ('sent','failed','sending')
       ORDER BY m.id DESC
       LIMIT ?

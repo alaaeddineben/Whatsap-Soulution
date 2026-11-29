@@ -7,7 +7,6 @@ const { sleep } = require('../utils/delay');
 const { createContextLogger } = require('../utils/logger');
 
 const log = createContextLogger('queue');
-
 const SUFFIX_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
 
 function generateSuffix() {
@@ -18,20 +17,14 @@ function generateSuffix() {
   return ' - ' + s;
 }
 
-let isProcessing = false;
+const processingAccounts = new Set();
 let isRunning = false;
 let currentIo = null;
 let intervalHandle = null;
-
 const POLL_INTERVAL = 2000;
 
-function setIo(io) {
-  currentIo = io;
-}
-
-function emit(event, data) {
-  if (currentIo) currentIo.emit(event, data);
-}
+function setIo(io) { currentIo = io; }
+function emit(event, data) { if (currentIo) currentIo.emit(event, data); }
 
 function start() {
   if (isRunning) return;
@@ -49,62 +42,60 @@ function stop() {
   log.info('Queue engine stopped');
 }
 
-async function tick() {
-  if (isProcessing) return;
-  if (waClient.getState() !== waClient.STATE.READY) return;
-  if (!antiBan.canSend()) return;
+function tick() {
+  if (!isRunning) return;
+  const accounts = waClient.listAccounts();
+  for (const acc of accounts) {
+    if (acc.state !== waClient.STATE.READY) continue;
+    if (processingAccounts.has(acc.id)) continue;
+    if (!antiBan.canSend(acc.id)) continue;
 
-  const msg = MessageModel.getNextQueued();
-  if (!msg) return;
+    const msg = MessageModel.getNextQueued(acc.id);
+    if (!msg) continue;
 
-  isProcessing = true;
+    processMessage(acc, msg);
+  }
+}
 
+async function processMessage(acc, msg) {
+  processingAccounts.add(acc.id);
   try {
     MessageModel.updateStatus(msg.id, 'sending');
-    emit('queue:sending', { messageId: msg.id, phone: msg.contact_phone });
+    emit('queue:sending', { messageId: msg.id, phone: msg.contact_phone, accountId: acc.id, accountName: acc.name });
 
-    // Random delay BEFORE send (except first message)
     const delayMs = antiBan.getDelayMs(
       msg.min_delay || config.defaultMinDelay,
       msg.max_delay || config.defaultMaxDelay
     );
-    log.info(`Waiting ${delayMs}ms before send`, { messageId: msg.id });
+    log.info(`[${acc.name}] Waiting ${delayMs}ms before send`, { messageId: msg.id });
     await sleep(delayMs);
 
-    const finalText = msg.message_text + generateSuffix();
-    await waClient.sendMessage(msg.contact_phone, finalText, msg.media_path || null);
+    const finalText = msg.message_text ? (msg.message_text + generateSuffix()) : '';
+    await waClient.sendMessage(msg.contact_phone, finalText, msg.media_path || null, acc.id);
 
     MessageModel.updateStatus(msg.id, 'sent');
-    log.info(`Sent to ${msg.contact_phone}`, { messageId: msg.id });
-    emit('queue:sent', { messageId: msg.id, phone: msg.contact_phone });
+    log.info(`[${acc.name}] Sent to ${msg.contact_phone}`, { messageId: msg.id });
+    emit('queue:sent', { messageId: msg.id, phone: msg.contact_phone, accountId: acc.id, accountName: acc.name });
 
-    // Check if campaign is done
     await checkCampaignCompletion(msg.campaign_id);
-
   } catch (err) {
-    log.error(`Send failed: ${err.message}`, { messageId: msg.id, phone: msg.contact_phone });
+    log.error(`[${acc.name}] Send failed: ${err.message}`, { messageId: msg.id, phone: msg.contact_phone });
 
     const newAttempt = (msg.attempt_count || 0) + 1;
-
     if (isUnrecoverable(err)) {
       MessageModel.updateStatus(msg.id, 'failed', err.message);
       log.warn(`Marked as permanent fail: ${msg.contact_phone}`);
+      await checkCampaignCompletion(msg.campaign_id);
     } else if (newAttempt >= config.maxRetryAttempts) {
       MessageModel.updateStatus(msg.id, 'failed', `Max retries reached: ${err.message}`);
+      await checkCampaignCompletion(msg.campaign_id);
     } else {
       MessageModel.updateStatus(msg.id, 'retry', err.message);
-      // Will be picked up again by getNextQueued (status=retry is included)
       const retryDelay = config.retryDelays[newAttempt - 1] || 60000;
       log.info(`Will retry ${msg.contact_phone} in ${retryDelay}ms`);
     }
-
-    // If session lost, stop queue
-    if (isSessionError(err)) {
-      log.error('Session error detected, stopping queue');
-      stop();
-    }
   } finally {
-    isProcessing = false;
+    processingAccounts.delete(acc.id);
     emit('queue:stats', MessageModel.stats());
   }
 }
@@ -113,17 +104,9 @@ function isUnrecoverable(err) {
   const msg = err.message || '';
   return (
     msg.includes('not registered') ||
+    msg.includes('No LID for user') ||
     msg.includes('invalid number') ||
     msg.includes('Evaluation failed')
-  );
-}
-
-function isSessionError(err) {
-  const msg = err.message || '';
-  return (
-    msg.includes('Session closed') ||
-    msg.includes('Target closed') ||
-    msg.includes('not ready')
   );
 }
 

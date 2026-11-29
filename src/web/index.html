@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="fr">
 <head>
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1.0"/>
-  <title>WA Otomasyon</title>
+  <title>WA Automatisation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
   <script src="/socket.io/socket.io.js"></script>
@@ -107,7 +107,7 @@
     .sc.b::after{background:linear-gradient(90deg,var(--blue),transparent)}
     .sc.p::after{background:linear-gradient(90deg,var(--purple),transparent)}
     .sc-lbl{font-size:10px;font-family:var(--mono);text-transform:uppercase;letter-spacing:.7px;color:var(--t3);margin-bottom:7px}
-    .sc-val{font-size:24px;font-weight:700;font-family:var(--mono);letter-spacing:-1px}
+    .sc-val{font-size:22px;font-weight:700;font-family:var(--mono);letter-spacing:-1px}
     .sc-val.a{color:var(--amber)}.sc-val.g{color:var(--green)}.sc-val.r{color:var(--red)}.sc-val.b{color:var(--blue)}.sc-val.p{color:var(--purple)}
 
     /* ── Card ── */
@@ -300,13 +300,37 @@
       font-size:11px;font-weight:800;flex-shrink:0;
       transition:all .2s;
     }
-    /* QR_PENDING → turuncu/kırmızı */
+    /* QR_PENDING → orange/rouge */
     .sc-val.pending{color:var(--red);animation:blink2 1.5s ease-in-out infinite}
     @keyframes blink2{0%,100%{opacity:1}50%{opacity:.4}}
 
     .flex{display:flex}.ic{align-items:center}.jb{justify-content:space-between}
     .g8{gap:8px}.g12{gap:12px}.mt12{margin-top:12px}.mb14{margin-bottom:14px}
     .dim{color:var(--t2)}.xsm{font-size:11px;font-family:var(--mono)}
+
+    /* ── Discussions (Chat) ── */
+    .chat-shell{display:flex;gap:14px;height:calc(100vh - 165px);min-height:460px}
+    .chat-side{width:300px;min-width:250px;background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);display:flex;flex-direction:column;overflow:hidden}
+    .chat-side-hd{padding:10px;border-bottom:1px solid var(--b1);display:flex;gap:6px;align-items:center}
+    .chat-list{flex:1;overflow-y:auto}
+    .chat-item{padding:10px 12px;border-bottom:1px solid var(--b1);cursor:pointer;transition:background .15s;position:relative}
+    .chat-item:hover{background:var(--s2)}
+    .chat-item.active{background:var(--amberg)}
+    .chat-item.active::before{content:'';position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--amber)}
+    .chat-item-top{display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:2px}
+    .chat-name{font-weight:600;font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .chat-time{font-size:10px;font-family:var(--mono);color:var(--t3);flex-shrink:0}
+    .chat-prev{font-size:11.5px;color:var(--t2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .chat-main{flex:1;background:var(--s1);border:1px solid var(--b1);border-radius:var(--r);display:flex;flex-direction:column;overflow:hidden}
+    .chat-hd{padding:12px 16px;border-bottom:1px solid var(--b1);display:flex;align-items:center;justify-content:space-between;min-height:50px}
+    .chat-msgs{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px;background:var(--bg)}
+    .msg-row{display:flex;flex-direction:column;max-width:75%;align-self:flex-start}
+    .msg-row.me{align-self:flex-end}
+    .msg-bubble{padding:8px 12px;border-radius:8px;font-size:12.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;background:var(--s2);border:1px solid var(--b1)}
+    .msg-row.me .msg-bubble{background:rgba(240,165,0,.14);border-color:rgba(240,165,0,.3)}
+    .msg-meta{font-size:10px;font-family:var(--mono);color:var(--t3);margin-top:3px;align-self:flex-end}
+    .chat-compose{padding:10px 12px;border-top:1px solid var(--b1);display:flex;gap:8px;align-items:center;background:var(--s1)}
+    @media(max-width:780px){.chat-shell{flex-direction:column;height:auto}.chat-side{width:100%;max-height:240px}.chat-main{min-height:380px}}
   </style>
 </head>
 <body>
@@ -317,31 +341,36 @@
     <div class="brand">
       <div class="brand-icon">💬</div>
       <div>
-        <div class="brand-name">WA Otomasyon</div>
-        <div class="brand-ver">v2.0 · LOKAL</div>
+        <div class="brand-name">WA Automatisation</div>
+        <div class="brand-ver">v2.0 · LOCAL</div>
       </div>
     </div>
     <nav id="nav">
-      <div class="nav-sect">Genel</div>
-      <div class="nav-item active" data-page="dashboard"><span class="ni">◈</span>Gösterge Paneli</div>
-      <div class="nav-item" data-page="auth"><span class="ni">⬡</span>WhatsApp Bağlantı</div>
-      <div class="nav-sect">Mesajlaşma</div>
-      <div class="nav-item" data-page="contacts"><span class="ni">◉</span>Kişiler</div>
-      <div class="nav-item" data-page="send"><span class="ni">◎</span>Mesaj Gönder</div>
-      <div class="nav-item" data-page="campaigns"><span class="ni">◈</span>Kampanyalar</div>
-      <div class="nav-sect">Sistem</div>
-      <div class="nav-item" data-page="logs"><span class="ni">▤</span>Kayıtlar</div>
-      <div class="nav-item" data-page="settings"><span class="ni">◧</span>Ayarlar</div>
+      <div class="nav-sect">Général</div>
+      <div class="nav-item active" data-page="dashboard"><span class="ni">◈</span>Tableau de bord</div>
+      <div class="nav-item" data-page="auth"><span class="ni">⬡</span>Connexion WhatsApp</div>
+      <div class="nav-sect">Messagerie</div>
+      <div class="nav-item" data-page="chats"><span class="ni">✉</span>Discussions</div>
+      <div class="nav-item" data-page="contacts"><span class="ni">◉</span>Contacts</div>
+      <div class="nav-item" data-page="send"><span class="ni">◎</span>Envoyer un message</div>
+      <div class="nav-item" data-page="campaigns"><span class="ni">◈</span>Campagnes</div>
+      <div class="nav-sect">Système</div>
+      <div class="nav-item" data-page="logs"><span class="ni">▤</span>Journaux</div>
+      <div class="nav-item" data-page="settings"><span class="ni">◧</span>Paramètres</div>
     </nav>
     <div class="sb-foot">
       <div class="dot" id="sdot"></div>
-      <span class="sb-state" id="sstate">BAĞLI DEĞİL</span>
+      <span class="sb-state" id="sstate">NON CONNECTÉ</span>
     </div>
   </aside>
 
   <!-- Main -->
   <main class="main">
-    <div class="topbar">
+    <div class="topbar" style="justify-content:space-between">
+      <div class="flex ic g12" style="flex-wrap:wrap">
+        <span class="xsm" id="topbar-server-clock" style="color:var(--t2)">🕒 Serveur : —</span>
+        <span class="xsm" id="topbar-account-clock" style="color:var(--amber);display:none"></span>
+      </div>
       <a href="https://www.r10.net/profil/107948-orhanbektas.html" target="_blank" class="r10-btn">
         <span class="r10-icon">R</span>
         <span>R10 · @orhanbektas</span>
@@ -351,37 +380,41 @@
     <!-- Dashboard -->
     <div id="page-dashboard" class="page active">
       <div class="ph">
-        <div><h1>Gösterge Paneli</h1><p>Sistem özeti ve canlı kuyruk izleme</p></div>
+        <div><h1>Tableau de bord</h1><p>Résumé du système et suivi de la file en direct</p></div>
         <div class="ph-r">
-          <button class="btn btn-g sm" onclick="loadDashboard()">↻ Yenile</button>
+          <button class="btn btn-g sm" onclick="loadDashboard()">↻ Actualiser</button>
         </div>
       </div>
+      <div id="dash-qr-banner" class="alert al-warn" style="display:none;align-items:center;justify-content:space-between;gap:12px">
+        <span>📱 Le code QR WhatsApp est prêt à être scanné.</span>
+        <button class="btn btn-p sm" onclick="goto('auth')">Afficher le QR code →</button>
+      </div>
       <div class="stats" id="dash-stats">
-        <div class="sc b"><div class="sc-lbl">WA Durumu</div><div class="sc-val b" id="ds-state">—</div></div>
-        <div class="sc g"><div class="sc-lbl">Bugün Gönderildi</div><div class="sc-val g" id="ds-sent-today">—</div></div>
-        <div class="sc a"><div class="sc-lbl">Günlük Limit</div><div class="sc-val a" id="ds-limit">—</div></div>
-        <div class="sc p"><div class="sc-lbl">Sıra Bekleyen</div><div class="sc-val p" id="ds-queued">—</div></div>
-        <div class="sc g"><div class="sc-lbl">Toplam Gönderildi</div><div class="sc-val g" id="ds-total-sent">—</div></div>
-        <div class="sc r"><div class="sc-lbl">Başarısız</div><div class="sc-val r" id="ds-failed">—</div></div>
-        <div class="sc a"><div class="sc-lbl">Toplam Kişi</div><div class="sc-val" id="ds-contacts">—</div></div>
-        <div class="sc b"><div class="sc-lbl">Isınma Günü</div><div class="sc-val b" id="ds-warmup">—</div></div>
+        <div class="sc b"><div class="sc-lbl">État WA</div><div class="sc-val b" id="ds-state">—</div></div>
+        <div class="sc g"><div class="sc-lbl">Envoyés aujourd'hui</div><div class="sc-val g" id="ds-sent-today">—</div></div>
+        <div class="sc a"><div class="sc-lbl">Limite quotidienne</div><div class="sc-val a" id="ds-limit">—</div></div>
+        <div class="sc p"><div class="sc-lbl">En file d'attente</div><div class="sc-val p" id="ds-queued">—</div></div>
+        <div class="sc g"><div class="sc-lbl">Total envoyés</div><div class="sc-val g" id="ds-total-sent">—</div></div>
+        <div class="sc r"><div class="sc-lbl">Échecs</div><div class="sc-val r" id="ds-failed">—</div></div>
+        <div class="sc a"><div class="sc-lbl">Total contacts</div><div class="sc-val" id="ds-contacts">—</div></div>
+        <div class="sc b"><div class="sc-lbl">Jour de chauffe</div><div class="sc-val b" id="ds-warmup">—</div></div>
       </div>
       <div class="card">
         <div class="card-hd">
-          <span class="card-ttl">Canlı Kuyruk</span>
+          <span class="card-ttl">File d'attente en direct</span>
           <span class="xsm dim" id="feed-badge">—</span>
         </div>
         <div class="feed" id="live-feed"></div>
       </div>
       <div class="card">
         <div class="card-hd">
-          <span class="card-ttl">Son Gönderilen Mesajlar</span>
+          <span class="card-ttl">Derniers messages envoyés</span>
           <button class="btn btn-g sm" onclick="loadRecentMessages()">↻</button>
         </div>
         <div class="twrap">
           <table>
-            <thead><tr><th>Telefon</th><th>Mesaj</th><th>Durum</th><th>Tarih</th></tr></thead>
-            <tbody id="recent-msgs"><tr><td colspan="4" style="text-align:center;color:var(--t3)">Yükleniyor...</td></tr></tbody>
+            <thead><tr><th>Téléphone</th><th>Message</th><th>Statut</th><th>Date</th></tr></thead>
+            <tbody id="recent-msgs"><tr><td colspan="4" style="text-align:center;color:var(--t3)">Chargement...</td></tr></tbody>
           </table>
         </div>
       </div>
@@ -389,28 +422,55 @@
 
     <!-- Auth -->
     <div id="page-auth" class="page">
-      <div class="ph"><div><h1>WhatsApp Bağlantı</h1><p>QR kodu taratarak bağlanın</p></div></div>
-      <div class="card" style="max-width:480px;margin:0 auto">
-        <div class="qr-wrap">
-          <div id="qr-box"></div>
-          <div class="qr-ph" id="qr-ph">
-            <div class="qr-ph-icon">▣</div>
-            <div class="qr-ph-txt">"Bağlan" butonuna tıklayın</div>
+      <div class="ph">
+        <div><h1>Comptes WhatsApp</h1><p>Connectez un ou plusieurs numéros WhatsApp simultanément</p></div>
+        <div class="ph-r">
+          <button class="btn btn-p sm" onclick="openAccountModal()">+ Ajouter un compte WhatsApp</button>
+        </div>
+      </div>
+      <div id="auth-alert"></div>
+      <div id="accounts-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px"></div>
+    </div>
+
+    <!-- Chats / Discussions -->
+    <div id="page-chats" class="page">
+      <div class="ph">
+        <div><h1>Discussions</h1><p>Messages WhatsApp en direct</p></div>
+        <div class="ph-r flex g8 ic">
+          <select class="fs" id="chat-account" style="width:220px;padding:5px 9px;font-size:12px" onchange="onChatAccountChange()"></select>
+          <button class="btn btn-g sm" onclick="loadChats()">↻ Actualiser</button>
+        </div>
+      </div>
+      <div id="chats-alert"></div>
+      <div class="chat-shell">
+        <div class="chat-side">
+          <div class="chat-side-hd">
+            <input class="fi" id="chat-search" placeholder="Rechercher..." oninput="renderChatList()" style="padding:6px 9px;font-size:12px"/>
           </div>
-          <div id="qr-loading" style="display:none;text-align:center">
-            <div class="qr-spinner"></div>
-            <div class="qr-ph-txt" style="margin-top:14px">Chrome başlatılıyor, QR hazırlanıyor...</div>
-            <div class="qr-ph-txt" style="margin-top:6px;font-size:10px;color:var(--t3)">İlk açılışta 15–30 saniye sürebilir</div>
+          <div class="chat-list" id="chat-list">
+            <div class="empty" style="padding:30px 12px"><div class="empty-txt">Chargement...</div></div>
           </div>
-          <div id="qr-ok">
-            <div class="qr-ok-icon">✓</div>
-            <div class="qr-ok-txt">Bağlantı Kuruldu</div>
+        </div>
+        <div class="chat-main">
+          <div class="chat-hd">
+            <div>
+              <div id="chat-title" style="font-weight:600;font-size:13.5px">Sélectionnez une discussion</div>
+              <div id="chat-sub" class="xsm dim"></div>
+            </div>
+            <button class="btn btn-g sm" id="chat-refresh-btn" onclick="refreshActiveChat()" style="display:none">↻</button>
           </div>
-          <div class="qr-hint">Telefon → WhatsApp → Bağlı Cihazlar → Cihaz Bağla</div>
-          <div class="qr-btns">
-            <button class="btn btn-p" onclick="connectWA()">⬡ Bağlan</button>
-            <button class="btn btn-d" onclick="disconnectWA()">Çıkış Yap</button>
-            <button class="btn btn-g" onclick="restartWA()">↺ Yeniden Başlat</button>
+          <div class="chat-msgs" id="chat-messages">
+            <div class="empty"><div class="empty-icon">✉</div><div class="empty-txt">Choisissez une conversation à gauche pour afficher les messages</div></div>
+          </div>
+          <div id="chat-file-bar" style="display:none;padding:6px 12px;border-top:1px solid var(--b1);background:var(--s2);align-items:center;justify-content:space-between;font-size:11.5px;font-family:var(--mono)">
+            <span id="chat-file-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+            <button class="btn btn-d sm" onclick="clearChatFile()">✕</button>
+          </div>
+          <div class="chat-compose" id="chat-compose" style="display:none">
+            <input type="file" id="chat-file" onchange="onChatFileSelect(this)" style="display:none"/>
+            <button class="btn btn-g" type="button" title="Joindre une photo, vidéo ou fichier" onclick="document.getElementById('chat-file').click()" style="padding:8px 11px">📎</button>
+            <input class="fi" id="chat-input" placeholder="Écrivez votre réponse (ou légende du fichier)..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendChatReply();}"/>
+            <button class="btn btn-p" id="chat-send-btn" onclick="sendChatReply()">Envoyer</button>
           </div>
         </div>
       </div>
@@ -419,32 +479,60 @@
     <!-- Contacts -->
     <div id="page-contacts" class="page">
       <div class="ph">
-        <div><h1>Kişiler</h1><p id="contact-count-label">Yükleniyor...</p></div>
+        <div><h1>Contacts</h1><p id="contact-count-label">Chargement...</p></div>
         <div class="ph-r">
-          <button class="btn btn-d sm" onclick="deleteAllContacts()">✕ Tümünü Sil</button>
+          <button class="btn btn-g sm" onclick="openGroupModal()">+ Nouveau groupe</button>
+          <button class="btn btn-p sm" onclick="openContactModal()">+ Ajouter un contact</button>
+          <button class="btn btn-d sm" onclick="deleteAllContacts()">✕ Tout supprimer</button>
         </div>
       </div>
 
       <div class="card mb14">
-        <div class="card-hd"><span class="card-ttl">Excel / CSV İçe Aktar</span></div>
-        <div class="upz" id="upload-zone" onclick="document.getElementById('file-input').click()">
-          <input type="file" id="file-input" accept=".xlsx,.xls,.csv" onchange="uploadContacts(this)"/>
-          <div class="up-icon">⬆</div>
-          <div class="up-ttl">Dosyayı sürükleyin veya tıklayın</div>
-          <div class="up-sub">Excel / CSV · Sütunlar: telefon (zorunlu), isim (opsiyonel)</div>
+        <div class="card-hd">
+          <span class="card-ttl">Groupes de contacts <span class="dim" style="text-transform:none;font-weight:400">(cliquez sur un groupe pour voir son contenu)</span></span>
+          <button class="btn btn-g sm" onclick="openGroupModal()">+ Créer un groupe</button>
+        </div>
+        <div id="groups-list" style="display:flex;flex-wrap:wrap;gap:10px"></div>
+      </div>
+
+      <div class="card mb14">
+        <div class="card-hd">
+          <span class="card-ttl">Importer Excel / CSV / PDF / Image / Word / TXT</span>
+          <div class="flex ic g8">
+            <span class="xsm dim">Groupe cible :</span>
+            <select class="fs" id="import-group" style="width:200px;padding:5px 9px;font-size:12px">
+              <option value="">Sans groupe</option>
+            </select>
+          </div>
+        </div>
+        <div class="upz" id="upload-zone" onclick="document.getElementById('file-input').click()" style="padding:18px 16px">
+          <input type="file" id="file-input" accept=".xlsx,.xls,.xlsm,.ods,.csv,.tsv,.pdf,.docx,.odt,.txt,.vcf,.jpg,.jpeg,.png,.webp" onchange="uploadContacts(this)"/>
+          <div class="up-icon" style="font-size:22px;margin-bottom:6px">⬆</div>
+          <div class="up-ttl">Glissez-déposez le fichier ou cliquez</div>
+          <div class="up-sub">Excel, CSV, PDF, Images (JPG/PNG), Word (.docx), TXT ou VCF</div>
         </div>
         <div id="import-result" style="margin-top:10px"></div>
       </div>
 
-      <div class="card">
-        <div class="flex ic jb mb14">
-          <input class="fi" style="max-width:260px" placeholder="Telefon veya isim ara..." id="contact-search" oninput="debounce(loadContacts,400)()"/>
+      <div class="card" id="contacts-list-card">
+        <div class="card-hd">
+          <span class="card-ttl" id="contacts-table-title">Liste des contacts — Tous les groupes</span>
+          <span class="xsm dim" id="contacts-table-count"></span>
+        </div>
+        <div class="flex ic jb mb14 g8" style="flex-wrap:wrap">
+          <div class="flex ic g8" style="flex-wrap:wrap">
+            <input class="fi" style="width:240px" placeholder="Rechercher un numéro ou un nom..." id="contact-search" oninput="cPage=1;debounce(loadContacts,400)()"/>
+            <select class="fs" id="contact-group-filter" style="width:220px" onchange="filterByGroup(this.value)">
+              <option value="">Tous les groupes</option>
+              <option value="none">Sans groupe</option>
+            </select>
+          </div>
         </div>
         <div class="twrap">
           <table>
-            <thead><tr><th>Telefon</th><th>İsim</th><th>Kaynak</th><th>Eklenme</th><th></th></tr></thead>
+            <thead><tr><th>Téléphone</th><th>Nom</th><th>Groupe</th><th>Source</th><th>Ajouté le</th><th>Actions</th></tr></thead>
             <tbody id="contacts-body">
-              <tr><td colspan="5" style="text-align:center;color:var(--t3)">Yükleniyor...</td></tr>
+              <tr><td colspan="6" style="text-align:center;color:var(--t3)">Chargement...</td></tr>
             </tbody>
           </table>
         </div>
@@ -454,48 +542,52 @@
 
     <!-- Send -->
     <div id="page-send" class="page">
-      <div class="ph"><div><h1>Mesaj Gönder</h1><p>Tekli veya hızlı gönderim</p></div></div>
+      <div class="ph"><div><h1>Envoyer un message</h1><p>Envoi unique ou rapide</p></div></div>
       <div class="card" style="max-width:540px">
         <div id="send-alert"></div>
         <div class="fg">
-          <label class="fl">Telefon Numarası</label>
-          <input class="fi" id="send-phone" placeholder="+905551234567 veya 05551234567"/>
+          <label class="fl">Compte WhatsApp d'envoi</label>
+          <select class="fs" id="send-account"></select>
         </div>
         <div class="fg">
-          <label class="fl">Mesaj</label>
-          <textarea class="fta" id="send-text" placeholder="Mesajınızı yazın..."></textarea>
+          <label class="fl">Numéro de téléphone</label>
+          <input class="fi" id="send-phone" placeholder="+33612345678 ou +212612345678"/>
         </div>
         <div class="fg">
-          <label class="fl">Fotoğraf / Medya (opsiyonel)</label>
+          <label class="fl">Message</label>
+          <textarea class="fta" id="send-text" placeholder="Écrivez votre message..."></textarea>
+        </div>
+        <div class="fg">
+          <label class="fl">Photo / Média (optionnel)</label>
           <div class="upz" id="media-zone" onclick="document.getElementById('media-input').click()" style="padding:16px">
             <input type="file" id="media-input" accept="image/*,video/*" onchange="previewMedia(this)"/>
             <div id="media-preview-wrap">
               <div class="up-icon" style="font-size:22px">📎</div>
-              <div class="up-sub">Fotoğraf veya video seç (opsiyonel)</div>
+              <div class="up-sub">Choisir une photo ou une vidéo (optionnel)</div>
             </div>
           </div>
         </div>
         <div class="frow">
           <div class="fg">
-            <label class="fl">Min Gecikme (ms)</label>
+            <label class="fl">Délai min (ms)</label>
             <input class="fi" id="send-min" type="number" value="30000"/>
-            <div class="fhint">30000 = 30 saniye</div>
+            <div class="fhint">30000 = 30 secondes</div>
           </div>
           <div class="fg">
-            <label class="fl">Maks Gecikme (ms)</label>
+            <label class="fl">Délai max (ms)</label>
             <input class="fi" id="send-max" type="number" value="60000"/>
           </div>
         </div>
-        <button class="btn btn-p" onclick="sendSingle()">↑ Kuyruğa Ekle</button>
+        <button class="btn btn-p" onclick="sendSingle()">↑ Ajouter à la file</button>
       </div>
     </div>
 
     <!-- Campaigns -->
     <div id="page-campaigns" class="page">
       <div class="ph">
-        <div><h1>Kampanyalar</h1><p>Toplu ve zamanlanmış gönderimler</p></div>
+        <div><h1>Campagnes</h1><p>Envois groupés et planifiés</p></div>
         <div class="ph-r">
-          <button class="btn btn-p sm" onclick="openCampModal()">+ Yeni Kampanya</button>
+          <button class="btn btn-p sm" onclick="openCampModal()">+ Nouvelle campagne</button>
         </div>
       </div>
       <div id="campaigns-list"></div>
@@ -505,23 +597,23 @@
     <!-- Logs -->
     <div id="page-logs" class="page">
       <div class="ph">
-        <div><h1>Kayıtlar</h1><p>Sistem aktivite günlüğü</p></div>
+        <div><h1>Journaux</h1><p>Journal d'activité du système</p></div>
         <div class="ph-r flex g8">
-          <select class="fs" style="width:110px" id="log-level" onchange="loadLogs()">
-            <option value="">Tüm Seviyeler</option>
-            <option value="info">Bilgi</option>
-            <option value="warn">Uyarı</option>
-            <option value="error">Hata</option>
+          <select class="fs" style="width:140px" id="log-level" onchange="loadLogs()">
+            <option value="">Tous les niveaux</option>
+            <option value="info">Info</option>
+            <option value="warn">Avertissement</option>
+            <option value="error">Erreur</option>
           </select>
-          <select class="fs" style="width:120px" id="log-ctx" onchange="loadLogs()">
-            <option value="">Tüm Bağlamlar</option>
+          <select class="fs" style="width:150px" id="log-ctx" onchange="loadLogs()">
+            <option value="">Tous les contextes</option>
             <option value="whatsapp">whatsapp</option>
             <option value="queue">queue</option>
             <option value="scheduler">scheduler</option>
             <option value="api">api</option>
             <option value="anti-ban">anti-ban</option>
           </select>
-          <button class="btn btn-d sm" onclick="clearLogs()">✕ Temizle</button>
+          <button class="btn btn-d sm" onclick="clearLogs()">✕ Effacer</button>
           <button class="btn btn-g sm" onclick="loadLogs()">↻</button>
         </div>
       </div>
@@ -533,37 +625,37 @@
 
     <!-- Settings -->
     <div id="page-settings" class="page">
-      <div class="ph"><div><h1>Ayarlar</h1><p>Gönderim limitleri ve zamanlama</p></div></div>
+      <div class="ph"><div><h1>Paramètres</h1><p>Limites d'envoi et temporisation</p></div></div>
       <div class="card" style="max-width:480px">
         <div id="settings-alert"></div>
         <div class="fg">
-          <label class="fl">Günlük Mesaj Limiti</label>
+          <label class="fl">Limite quotidienne de messages</label>
           <input class="fi" id="s-daily-limit" type="number"/>
-          <div class="fhint">Isınma modu açıksa bu değer yok sayılır</div>
+          <div class="fhint">Si le mode chauffe est activé, cette valeur est ignorée</div>
         </div>
         <div class="frow">
           <div class="fg">
-            <label class="fl">Min Gecikme (ms)</label>
+            <label class="fl">Délai min (ms)</label>
             <input class="fi" id="s-min-delay" type="number"/>
           </div>
           <div class="fg">
-            <label class="fl">Maks Gecikme (ms)</label>
+            <label class="fl">Délai max (ms)</label>
             <input class="fi" id="s-max-delay" type="number"/>
           </div>
         </div>
         <div class="fg">
-          <label class="fl">Isınma Modu</label>
+          <label class="fl">Mode chauffe</label>
           <select class="fs" id="s-warmup-enabled">
-            <option value="true">Açık — Kademeli limit artışı</option>
-            <option value="false">Kapalı — Sabit limit kullan</option>
+            <option value="true">Activé — Augmentation progressive de la limite</option>
+            <option value="false">Désactivé — Utiliser une limite fixe</option>
           </select>
         </div>
         <div class="fg">
-          <label class="fl">Isınma Günü (1–14)</label>
+          <label class="fl">Jour de chauffe (1–14)</label>
           <input class="fi" id="s-warmup-day" type="number" min="1" max="14"/>
           <div class="fhint" id="s-warmup-hint"></div>
         </div>
-        <button class="btn btn-p" onclick="saveSettings()">Kaydet</button>
+        <button class="btn btn-p" onclick="saveSettings()">Enregistrer</button>
       </div>
     </div>
 
@@ -574,46 +666,200 @@
 <div class="overlay hidden" id="camp-modal">
   <div class="modal">
     <div class="mh">
-      <div class="mt">Yeni Kampanya</div>
+      <div class="mt">Nouvelle campagne</div>
       <button class="mc" onclick="closeCampModal()">×</button>
     </div>
     <div id="camp-modal-alert"></div>
     <div class="fg">
-      <label class="fl">Kampanya Adı</label>
-      <input class="fi" id="cm-name" placeholder="örn: Mart 2025 Promosyonu"/>
+      <label class="fl">Nom de la campagne</label>
+      <input class="fi" id="cm-name" placeholder="ex : Promotion Mars 2026"/>
     </div>
     <div class="fg">
-      <label class="fl">Tür</label>
+      <label class="fl">Compte WhatsApp d'envoi</label>
+      <select class="fs" id="cm-account" onchange="updateCampClockHint()"></select>
+    </div>
+    <div class="fg">
+      <label class="fl">Type</label>
       <select class="fs" id="cm-type" onchange="toggleSchField()">
-        <option value="bulk">Toplu — Tüm kişilere hemen gönder</option>
-        <option value="scheduled">Zamanlanmış — Belirli saatte gönder</option>
+        <option value="bulk">Groupée — Envoyer immédiatement</option>
+        <option value="scheduled">Planifiée — Envoyer à une heure précise</option>
+      </select>
+    </div>
+    <div class="fg">
+      <label class="fl">Groupe cible</label>
+      <select class="fs" id="cm-group">
+        <option value="">Tous les contacts</option>
       </select>
     </div>
     <div class="fg" id="cm-sch-grp" style="display:none">
-      <label class="fl">Zamanlama</label>
+      <label class="fl">Planification (heure du compte choisi)</label>
       <input class="fi" id="cm-scheduled-at" type="datetime-local"/>
+      <div class="fhint" id="cm-clock-hint" style="color:var(--amber)"></div>
     </div>
     <div class="fg">
-      <label class="fl">Mesaj</label>
-      <textarea class="fta" id="cm-text" placeholder="Mesajınızı yazın..."></textarea>
+      <label class="fl">Message</label>
+      <textarea class="fta" id="cm-text" placeholder="Écrivez votre message (ou légende du fichier)..."></textarea>
+    </div>
+    <div class="fg">
+      <label class="fl">Fichier attaché (Photo / Vidéo / PDF / Document — optionnel)</label>
+      <div class="upz" id="cm-media-zone" onclick="document.getElementById('cm-media-input').click()" style="padding:14px">
+        <input type="file" id="cm-media-input" onchange="previewCampMedia(this)"/>
+        <div id="cm-media-preview">
+          <div class="up-icon" style="font-size:20px;margin-bottom:4px">📎</div>
+          <div class="up-sub">Joindre une photo, vidéo, PDF ou document (optionnel)</div>
+        </div>
+      </div>
     </div>
     <div class="frow">
       <div class="fg">
-        <label class="fl">Min Gecikme (ms)</label>
+        <label class="fl">Délai min (ms)</label>
         <input class="fi" id="cm-min" type="number" value="30000"/>
       </div>
       <div class="fg">
-        <label class="fl">Maks Gecikme (ms)</label>
+        <label class="fl">Délai max (ms)</label>
         <input class="fi" id="cm-max" type="number" value="60000"/>
       </div>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
-      <button class="btn btn-g" onclick="closeCampModal()">İptal</button>
-      <button class="btn btn-p" onclick="createCampaign()">Oluştur ve Başlat</button>
+      <button class="btn btn-g" onclick="closeCampModal()">Annuler</button>
+      <button class="btn btn-p" onclick="createCampaign()">Créer et lancer</button>
     </div>
   </div>
 </div>
 
-<script src="/app.js"></script>
+<!-- Group Modal -->
+<div class="overlay hidden" id="group-modal">
+  <div class="modal" style="width:420px">
+    <div class="mh">
+      <div class="mt" id="group-modal-title">Nouveau groupe</div>
+      <button class="mc" onclick="closeGroupModal()">×</button>
+    </div>
+    <div id="group-modal-alert"></div>
+    <input type="hidden" id="gm-id"/>
+    <div class="fg">
+      <label class="fl">Nom du groupe</label>
+      <input class="fi" id="gm-name" placeholder="ex : Offre 1" onkeydown="if(event.key==='Enter'){event.preventDefault();saveGroup();}"/>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+      <button class="btn btn-g" onclick="closeGroupModal()">Annuler</button>
+      <button class="btn btn-p" onclick="saveGroup()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Contact Modal -->
+<div class="overlay hidden" id="contact-modal">
+  <div class="modal" style="width:440px">
+    <div class="mh">
+      <div class="mt" id="contact-modal-title">Ajouter un contact</div>
+      <button class="mc" onclick="closeContactModal()">×</button>
+    </div>
+    <div id="contact-modal-alert"></div>
+    <input type="hidden" id="ctm-id"/>
+    <div class="fg">
+      <label class="fl">Numéro de téléphone</label>
+      <input class="fi" id="ctm-phone" placeholder="ex : +212612345678 ou 0612345678"/>
+    </div>
+    <div class="fg">
+      <label class="fl">Nom (optionnel)</label>
+      <input class="fi" id="ctm-name" placeholder="Nom du contact"/>
+    </div>
+    <div class="fg">
+      <label class="fl">Groupe</label>
+      <select class="fs" id="ctm-group">
+        <option value="">Sans groupe</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+      <button class="btn btn-g" onclick="closeContactModal()">Annuler</button>
+      <button class="btn btn-p" onclick="saveContact()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Bulk Manual Add Modal -->
+<div class="overlay hidden" id="bulk-add-modal">
+  <div class="modal" style="width:480px">
+    <div class="mh">
+      <div class="mt">Ajouter des numéros manuellement</div>
+      <button class="mc" onclick="closeBulkAddModal()">×</button>
+    </div>
+    <div id="bulk-add-alert"></div>
+    <div class="fg">
+      <label class="fl">Groupe cible</label>
+      <select class="fs" id="bam-group">
+        <option value="">Sans groupe</option>
+      </select>
+    </div>
+    <div class="fg">
+      <label class="fl">Numéros de téléphone (1 par ligne ou séparés par virgule)</label>
+      <textarea class="fta" id="bam-text" style="min-height:150px;font-family:var(--mono);font-size:12px" placeholder="0612345678&#10;+212698765432, Ahmed&#10;33611223344"></textarea>
+      <div class="fhint">Vous pouvez saisir un numéro seul ou « numéro, nom » sur chaque ligne</div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+      <button class="btn btn-g" onclick="closeBulkAddModal()">Annuler</button>
+      <button class="btn btn-p" onclick="saveBulkManualContacts()">Ajouter au groupe</button>
+    </div>
+  </div>
+</div>
+
+<!-- Account Modal -->
+<div class="overlay hidden" id="account-modal">
+  <div class="modal" style="width:420px">
+    <div class="mh">
+      <div class="mt" id="account-modal-title">Ajouter un compte WhatsApp</div>
+      <button class="mc" onclick="closeAccountModal()">×</button>
+    </div>
+    <div id="account-modal-alert"></div>
+    <input type="hidden" id="am-id"/>
+    <div class="fg">
+      <label class="fl">Nom du compte</label>
+      <input class="fi" id="am-name" placeholder="ex : Commercial 2 ou Support" onkeydown="if(event.key==='Enter'){event.preventDefault();saveAccount();}"/>
+    </div>
+    <div class="fg">
+      <label class="fl">Emplacement géographique (Fuseau horaire)</label>
+      <select class="fs" id="am-timezone">
+        <option value="Africa/Casablanca">🇲🇦 Maroc — Casablanca (Africa/Casablanca)</option>
+        <option value="Europe/Paris">🇫🇷 France — Paris (Europe/Paris)</option>
+        <option value="Europe/Brussels">🇧🇪 Belgique — Bruxelles (Europe/Brussels)</option>
+        <option value="Europe/Zurich">🇨🇭 Suisse — Zurich (Europe/Zurich)</option>
+        <option value="Africa/Algiers">🇩🇿 Algérie — Alger (Africa/Algiers)</option>
+        <option value="Africa/Tunis">🇹🇳 Tunisie — Tunis (Africa/Tunis)</option>
+        <option value="Africa/Cairo">🇪🇬 Égypte — Le Caire (Africa/Cairo)</option>
+        <option value="Asia/Riyadh">🇸🇦 Arabie Saoudite — Riyad (Asia/Riyadh)</option>
+        <option value="Asia/Dubai">🇦🇪 Émirats — Dubaï (Asia/Dubai)</option>
+        <option value="Europe/Istanbul">🇹🇷 Turquie — Istanbul (Europe/Istanbul)</option>
+        <option value="Europe/London">🇬🇧 Royaume-Uni — Londres (Europe/London)</option>
+        <option value="Europe/Berlin">🇩🇪 Allemagne — Berlin (Europe/Berlin)</option>
+        <option value="Europe/Madrid">🇪🇸 Espagne — Madrid (Europe/Madrid)</option>
+        <option value="Europe/Rome">🇮🇹 Italie — Rome (Europe/Rome)</option>
+        <option value="America/New_York">🇺🇸 États-Unis — New York (America/New_York)</option>
+        <option value="America/Toronto">🇨🇦 Canada — Montréal (America/Toronto)</option>
+        <option value="UTC">🌐 Temps universel (UTC)</option>
+      </select>
+      <div class="fhint">Synchronise l'horloge et la planification des campagnes pour ce compte</div>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+      <button class="btn btn-g" onclick="closeAccountModal()">Annuler</button>
+      <button class="btn btn-p" onclick="saveAccount()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Media Viewer Modal -->
+<div class="overlay hidden" id="media-viewer-modal" onclick="if(event.target===this)closeMediaViewer()">
+  <div class="modal" style="width:760px;max-width:95vw">
+    <div class="mh">
+      <div class="mt" id="mv-title" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:75%">Aperçu du média</div>
+      <div class="flex g8 ic">
+        <a class="btn btn-g sm" id="mv-download" href="#" download style="text-decoration:none">⬇ Télécharger</a>
+        <button class="mc" onclick="closeMediaViewer()">×</button>
+      </div>
+    </div>
+    <div id="mv-body" style="text-align:center"></div>
+  </div>
+</div>
+
+<script src="/app.js?v=13"></script>
 </body>
 </html>

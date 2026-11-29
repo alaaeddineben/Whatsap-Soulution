@@ -9,6 +9,15 @@ router.get('/', (req, res) => {
   res.json({ success: true, settings, dailyStats });
 });
 
+router.get('/time', (req, res) => {
+  res.json({
+    success: true,
+    serverNowMs: Date.now(),
+    serverIso: new Date().toISOString(),
+    serverTimezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+  });
+});
+
 router.put('/', asyncWrap(async (req, res) => {
   const results = SettingService.updateMany(req.body);
   res.json({ success: true, updated: results });

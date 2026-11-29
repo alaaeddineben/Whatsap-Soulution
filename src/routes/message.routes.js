@@ -17,14 +17,15 @@ const storage = multer.diskStorage({
 const upload = multer({ storage, limits: { fileSize: 20 * 1024 * 1024 } });
 
 router.post('/single', upload.single('media'), asyncWrap(async (req, res) => {
-  const { phone, text, minDelay, maxDelay } = req.body;
-  if (!phone || !text) return res.status(400).json({ success: false, error: 'Telefon ve mesaj zorunludur' });
+  const { phone, text, minDelay, maxDelay, account_id } = req.body;
+  if (!phone || !text) return res.status(400).json({ success: false, error: 'Le numéro de téléphone et le message sont obligatoires' });
   const mediaPath = req.file ? path.resolve(req.file.path) : null;
   const result = MessageService.sendSingle({
     phone, text,
     mediaPath,
     minDelay: parseInt(minDelay) || undefined,
     maxDelay: parseInt(maxDelay) || undefined,
+    accountId: account_id ? Number(account_id) : undefined,
   });
   res.json({ success: true, ...result });
 }));
