@@ -36,7 +36,7 @@ $SUDO apt-get install -y curl wget git ca-certificates gnupg poppler-utils tesse
 echo "=== [2/6] Installation de Node.js 22 ==="
 if ! command -v node >/dev/null 2>&1 || [ "$(node -v | sed 's/v\([0-9]*\).*/\1/')" -lt 22 ]; then
   curl -fsSL https://deb.nodesource.com/setup_22.x -o /tmp/nodesource_setup.sh
-  $SUDO -E bash /tmp/nodesource_setup.sh
+  if [ -n "$SUDO" ]; then $SUDO -E bash /tmp/nodesource_setup.sh; else bash /tmp/nodesource_setup.sh; fi
   rm -f /tmp/nodesource_setup.sh
   $SUDO apt-get install -y nodejs
 fi
