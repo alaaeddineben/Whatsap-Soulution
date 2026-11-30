@@ -28,6 +28,7 @@ const campaignRoutes = require('./src/routes/campaign.routes');
 const logRoutes = require('./src/routes/log.routes');
 const settingRoutes = require('./src/routes/setting.routes');
 const chatRoutes = require('./src/routes/chat.routes');
+const botRoutes = require('./src/routes/bot.routes');
 const { errorHandler } = require('./src/middleware/error-handler');
 
 // Ensure dirs
@@ -66,6 +67,7 @@ app.use('/api/campaigns', campaignRoutes);
 app.use('/api/logs', logRoutes);
 app.use('/api/settings', settingRoutes);
 app.use('/api/chats', chatRoutes);
+app.use('/api/bot', botRoutes);
 
 // Protect index page, SPA routes, and static assets
 app.use((req, res, next) => {

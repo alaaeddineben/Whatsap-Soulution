@@ -49,6 +49,11 @@ const AccountModel = {
     getDb().prepare('UPDATE wa_accounts SET auto_connect = ? WHERE id = ?').run(val ? 1 : 0, Number(id));
   },
 
+  setBotEnabled(id, val) {
+    getDb().prepare('UPDATE wa_accounts SET bot_enabled = ? WHERE id = ?').run(val ? 1 : 0, Number(id));
+    return this.findById(id);
+  },
+
   deleteById(id) {
     return getDb().prepare('DELETE FROM wa_accounts WHERE id = ?').run(Number(id));
   },

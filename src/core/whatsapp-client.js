@@ -4,6 +4,7 @@ const fs = require('fs');
 const QRCode = require('qrcode');
 const config = require('../../config/config');
 const AccountModel = require('../db/models/account.model');
+const botEngine = require('./bot-engine');
 const { createContextLogger } = require('../utils/logger');
 
 const log = createContextLogger('whatsapp');
@@ -121,6 +122,10 @@ function setState(s, newState) {
 
 function setIo(ioInstance) { io = ioInstance; }
 
+function broadcastAccounts() {
+  emit('wa:accounts', { accounts: listAccounts() });
+}
+
 function listAccounts() {
   const rows = syncAccountsFromDb();
   return rows.map((acc) => {
@@ -136,6 +141,7 @@ function listAccounts() {
       pushname: s.pushname || acc.pushname || null,
       autoConnect: !!acc.auto_connect,
       timezone: acc.timezone || 'Africa/Casablanca',
+      botEnabled: !!acc.bot_enabled,
     };
   });
 }
@@ -248,6 +254,7 @@ async function initialize(accountId = null) {
     s.phoneNumber = phone ? `+${phone}` : s.phoneNumber;
     s.pushname = pushname || s.pushname;
     AccountModel.updateInfo(s.accountId, { phone_number: s.phoneNumber, pushname: s.pushname });
+    s.readyAtSec = Math.floor(Date.now() / 1000);
     setState(s, STATE.READY);
     log.info(`[#${s.accountId} ${s.name}] WhatsApp client ready (${s.phoneNumber || 'unknown'})`);
     emit('wa:ready', { accountId: s.accountId, phoneNumber: s.phoneNumber, pushname: s.pushname });
@@ -257,6 +264,10 @@ async function initialize(accountId = null) {
     log.error(`[#${s.accountId} ${s.name}] Auth failure`, { msg });
     setState(s, STATE.FAILED);
     emit('wa:auth_failure', { accountId: s.accountId, msg });
+  });
+
+  client.on('message', (msg) => {
+    botEngine.handleIncomingMessage(s.accountId, msg, client, s.readyAtSec || 0);
   });
 
   client.on('message_create', (msg) => {
@@ -560,6 +571,7 @@ module.exports = {
   getState,
   getQr,
   setIo,
+  broadcastAccounts,
   STATE,
   listAccounts,
   createAccount,

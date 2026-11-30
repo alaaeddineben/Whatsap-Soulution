@@ -354,6 +354,7 @@
       <div class="nav-item" data-page="contacts"><span class="ni">◉</span>Contacts</div>
       <div class="nav-item" data-page="send"><span class="ni">◎</span>Envoyer un message</div>
       <div class="nav-item" data-page="campaigns"><span class="ni">◈</span>Campagnes</div>
+      <div class="nav-item" data-page="bot"><span class="ni">🤖</span>Bot Auto</div>
       <div class="nav-sect">Système</div>
       <div class="nav-item" data-page="logs"><span class="ni">▤</span>Journaux</div>
       <div class="nav-item" data-page="settings"><span class="ni">◧</span>Paramètres</div>
@@ -599,6 +600,77 @@
       <div class="pager" id="campaigns-pager"></div>
     </div>
 
+
+    <!-- Bot Auto -->
+    <div id="page-bot" class="page">
+      <div class="ph">
+        <div><h1>Bot — Réponses automatiques</h1><p>Activez le bot par compte WhatsApp et gérez votre base de mots, phrases, textes et médias</p></div>
+        <div class="ph-r flex g8">
+          <button class="btn btn-s sm" onclick="bulkToggleBotRules(true)">▶ Tout activer</button>
+          <button class="btn btn-w sm" onclick="bulkToggleBotRules(false)">⏸ Tout suspendre</button>
+          <button class="btn btn-p sm" onclick="openBotModal()">+ Ajouter une réponse</button>
+        </div>
+      </div>
+
+      <div id="bot-alert"></div>
+
+      <!-- État du service Bot par compte -->
+      <div class="card mb14">
+        <div class="card-hd">
+          <span class="card-ttl">Service Bot par compte WhatsApp</span>
+          <span class="xsm dim" id="bot-stats-badge">—</span>
+        </div>
+        <div id="bot-accounts-list" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:10px"></div>
+      </div>
+
+      <!-- Test rapide d'une phrase -->
+      <div class="card mb14" style="padding:13px 16px">
+        <div class="flex ic g8" style="flex-wrap:wrap">
+          <span class="xsm dim" style="min-width:110px">Tester une phrase :</span>
+          <select class="fs" id="bot-test-acc" style="width:190px;padding:6px 9px;font-size:12px"></select>
+          <input class="fi" id="bot-test-msg" style="flex:1;min-width:200px;padding:6px 10px" placeholder="Ex : Bonjour, quel est le prix ?" onkeydown="if(event.key==='Enter'){event.preventDefault();testBotMatch();}"/>
+          <button class="btn btn-g sm" onclick="testBotMatch()">Tester</button>
+        </div>
+        <div id="bot-test-result" class="xsm" style="margin-top:8px"></div>
+      </div>
+
+      <!-- Base des réponses Bot -->
+      <div class="card">
+        <div class="card-hd">
+          <span class="card-ttl">Base de connaissances du Bot</span>
+          <span class="xsm dim" id="bot-rules-count">0 règle</span>
+        </div>
+        <div class="flex ic g8 mb14" style="flex-wrap:wrap">
+          <input class="fi" id="bot-search" style="width:240px" placeholder="Rechercher un mot, phrase ou réponse..." oninput="debounce(loadBotRules,350)()"/>
+          <select class="fs" id="bot-filter-acc" style="width:200px" onchange="loadBotRules()">
+            <option value="">Tous les comptes</option>
+            <option value="global">Règles globales uniquement</option>
+          </select>
+          <select class="fs" id="bot-filter-status" style="width:160px" onchange="loadBotRules()">
+            <option value="">Tous les statuts</option>
+            <option value="active">Actives uniquement</option>
+            <option value="paused">Suspendues uniquement</option>
+          </select>
+        </div>
+        <div class="twrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Mot / Phrase déclencheur</th>
+                <th>Compte</th>
+                <th>Réponse (Texte &amp; Média)</th>
+                <th>Statut</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="bot-rules-body">
+              <tr><td colspan="5" style="text-align:center;color:var(--t3)">Chargement...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
     <!-- Logs -->
     <div id="page-logs" class="page">
       <div class="ph">
@@ -613,6 +685,7 @@
           <select class="fs" style="width:150px" id="log-ctx" onchange="loadLogs()">
             <option value="">Tous les contextes</option>
             <option value="whatsapp">whatsapp</option>
+            <option value="bot">bot</option>
             <option value="queue">queue</option>
             <option value="scheduler">scheduler</option>
             <option value="api">api</option>
@@ -885,6 +958,70 @@
   </div>
 </div>
 
+
+<!-- Bot Rule Modal -->
+<div class="overlay hidden" id="bot-rule-modal">
+  <div class="modal" style="width:540px">
+    <div class="mh">
+      <div class="mt" id="bot-modal-title">Ajouter une réponse Bot</div>
+      <button class="mc" onclick="closeBotModal()">×</button>
+    </div>
+    <div id="bot-modal-alert"></div>
+    <input type="hidden" id="bm-id"/>
+    <input type="hidden" id="bm-remove-media" value="0"/>
+    <div class="frow">
+      <div class="fg">
+        <label class="fl">Compte WhatsApp cible</label>
+        <select class="fs" id="bm-account">
+          <option value="">Tous les comptes (Global)</option>
+        </select>
+      </div>
+      <div class="fg">
+        <label class="fl">Type de correspondance</label>
+        <select class="fs" id="bm-match-type">
+          <option value="contains">Contient le mot / phrase</option>
+          <option value="exact">Correspondance exacte</option>
+          <option value="starts_with">Commence par</option>
+        </select>
+      </div>
+    </div>
+    <div class="fg">
+      <label class="fl">Mot(s) ou phrase(s) déclencheur(s)</label>
+      <input class="fi" id="bm-trigger" placeholder="ex : salut | bonjour | slm"/>
+      <div class="fhint">Séparez plusieurs variantes par « | » ou « , » (insensible aux majuscules/accents)</div>
+    </div>
+    <div class="fg">
+      <label class="fl">Réponse texte (ou légende du média)</label>
+      <textarea class="fta" id="bm-reply" placeholder="Ex : Bonjour ! Que puis-je faire pour vous aujourd'hui ?"></textarea>
+    </div>
+    <div class="fg">
+      <label class="fl">Média joint (Photo, Vidéo, Audio, PDF, Document — optionnel)</label>
+      <div id="bm-existing-media" style="display:none;margin-bottom:8px;padding:8px 10px;background:var(--s2);border:1px solid var(--b1);border-radius:var(--r);align-items:center;justify-content:space-between;gap:8px">
+        <span class="xsm" id="bm-existing-name" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+        <button type="button" class="btn btn-d sm" onclick="removeExistingBotMedia()">✕ Retirer</button>
+      </div>
+      <div class="upz" id="bm-media-zone" onclick="document.getElementById('bm-media-input').click()" style="padding:14px">
+        <input type="file" id="bm-media-input" onchange="previewBotMedia(this)"/>
+        <div id="bm-media-preview">
+          <div class="up-icon" style="font-size:20px;margin-bottom:4px">📎</div>
+          <div class="up-sub">Choisir une photo, vidéo, audio, PDF ou document (optionnel)</div>
+        </div>
+      </div>
+    </div>
+    <div class="fg">
+      <label class="fl">État initial</label>
+      <select class="fs" id="bm-active">
+        <option value="1">▶ Actif — Répond automatiquement</option>
+        <option value="0">⏸ Suspendu — En pause</option>
+      </select>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px">
+      <button class="btn btn-g" onclick="closeBotModal()">Annuler</button>
+      <button class="btn btn-p" onclick="saveBotRule()">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
 <!-- Media Viewer Modal -->
 <div class="overlay hidden" id="media-viewer-modal" onclick="if(event.target===this)closeMediaViewer()">
   <div class="modal" style="width:760px;max-width:95vw">
@@ -899,6 +1036,6 @@
   </div>
 </div>
 
-<script src="/app.js?v=14"></script>
+<script src="/app.js?v=15"></script>
 </body>
 </html>

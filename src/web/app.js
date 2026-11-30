@@ -209,6 +209,7 @@ function syncAccountsUI() {
 
   populateAccountSelects();
   if (curPage === 'auth') renderAccountsGrid();
+  if (curPage === 'bot') renderBotAccounts();
 }
 
 function setStateUI() { syncAccountsUI(); }
@@ -260,7 +261,7 @@ function goto(page) {
   curPage = page;
   document.querySelectorAll('.nav-item').forEach(n => n.classList.toggle('active', n.dataset.page === page));
   document.querySelectorAll('.page').forEach(p => p.classList.toggle('active', p.id === `page-${page}`));
-  ({ dashboard: loadDashboard, auth: loadAuthStatus, chats: loadChats, contacts: loadContacts, send: loadAuthStatus, campaigns: loadCampaigns, logs: loadLogs, settings: loadSettings, profile: loadProfile })[page]?.();
+  ({ dashboard: loadDashboard, auth: loadAuthStatus, chats: loadChats, contacts: loadContacts, send: loadAuthStatus, campaigns: loadCampaigns, logs: loadLogs, settings: loadSettings, bot: loadBotPage, profile: loadProfile })[page]?.();
 }
 
 // ── API ──────────────────────────────────────────────────────
@@ -1430,3 +1431,299 @@ socket.on('connect_error', (err) => {
     window.location.href = '/login';
   }
 });
+
+// ── Bot Auto-Réponse ─────────────────────────────────────────
+let allBotRules = [];
+
+async function loadBotPage() {
+  await Promise.all([loadAuthStatus(), loadBotRules()]);
+  renderBotAccounts();
+}
+
+function renderBotAccounts() {
+  const wrap = document.getElementById('bot-accounts-list');
+  if (!wrap) return;
+
+  // Populate filter & modal account selects
+  const accOpts = allAccounts.map(a => `<option value="${a.id}">${esc(a.name)}${a.phoneNumber ? ' · ' + esc(a.phoneNumber) : ''}</option>`).join('');
+
+  const filterAcc = document.getElementById('bot-filter-acc');
+  if (filterAcc) {
+    const prev = filterAcc.value;
+    filterAcc.innerHTML = `<option value="">Tous les comptes</option><option value="global">Règles globales uniquement</option>${accOpts}`;
+    if ([...filterAcc.options].some(o => o.value === prev)) filterAcc.value = prev;
+  }
+
+  const modalAcc = document.getElementById('bm-account');
+  if (modalAcc) {
+    const prev = modalAcc.value;
+    modalAcc.innerHTML = `<option value="">Tous les comptes (Global)</option>${accOpts}`;
+    if ([...modalAcc.options].some(o => o.value === prev)) modalAcc.value = prev;
+  }
+
+  const testAcc = document.getElementById('bot-test-acc');
+  if (testAcc) {
+    const prev = testAcc.value;
+    testAcc.innerHTML = accOpts || '<option value="1">Compte principal</option>';
+    if (prev && [...testAcc.options].some(o => o.value === prev)) testAcc.value = prev;
+  }
+
+  if (!allAccounts.length) {
+    wrap.innerHTML = '<div class="empty" style="padding:20px"><div class="empty-txt">Aucun compte WhatsApp configuré</div></div>';
+    return;
+  }
+
+  wrap.innerHTML = allAccounts.map(a => {
+    const botOn = !!a.botEnabled;
+    const waReady = a.state === 'READY';
+    return `
+      <div style="background:var(--bg);border:1px solid ${botOn ? 'rgba(62,201,122,.35)' : 'var(--b1)'};border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px">
+        <div style="min-width:0">
+          <div style="font-weight:700;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">📱 ${esc(a.name)}</div>
+          <div class="xsm dim">${a.phoneNumber ? esc(a.phoneNumber) : 'Non connecté'} · <span style="color:${waReady ? 'var(--green)' : 'var(--t3)'}">${stateFR[a.state] || a.state}</span></div>
+          <div style="margin-top:5px">
+            <span class="badge ${botOn ? 'bg' : 'bgr'}">${botOn ? '🟢 BOT ACTIF' : '⏸ BOT DÉSACTIVÉ'}</span>
+          </div>
+        </div>
+        <button class="btn ${botOn ? 'btn-d' : 'btn-s'} sm" onclick="toggleAccountBot(${a.id}, ${botOn ? 'false' : 'true'})">
+          ${botOn ? 'Désactiver' : 'Activer'}
+        </button>
+      </div>`;
+  }).join('');
+}
+
+async function toggleAccountBot(accountId, enabled) {
+  try {
+    await api('PUT', `/bot/accounts/${accountId}/toggle`, { enabled });
+    const acc = allAccounts.find(a => a.id === accountId);
+    if (acc) acc.botEnabled = enabled;
+    renderBotAccounts();
+    showAlert('bot-alert', 'ok', enabled ? '✓ Service Bot activé pour ce compte' : '⏸ Service Bot désactivé pour ce compte');
+  } catch (e) {
+    showAlert('bot-alert', 'err', '✕ ' + e.message);
+  }
+}
+
+async function loadBotRules() {
+  try {
+    const q = encodeURIComponent(document.getElementById('bot-search')?.value.trim() || '');
+    const accId = encodeURIComponent(document.getElementById('bot-filter-acc')?.value || '');
+    const st = encodeURIComponent(document.getElementById('bot-filter-status')?.value || '');
+    const d = await api('GET', `/bot/rules?search=${q}&accountId=${accId}&status=${st}`);
+    allBotRules = d.rules || [];
+    const s = d.stats || {};
+    set('bot-stats-badge', `${s.active || 0} active(s) · ${s.paused || 0} suspendue(s) · ${s.hits || 0} réponse(s) envoyée(s)`);
+    set('bot-rules-count', `${allBotRules.length} règle${allBotRules.length > 1 ? 's' : ''}`);
+    renderBotRules();
+  } catch (e) {
+    showAlert('bot-alert', 'err', '✕ ' + e.message);
+  }
+}
+
+function renderBotRules() {
+  const tbody = document.getElementById('bot-rules-body');
+  if (!tbody) return;
+  if (!allBotRules.length) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--t3);padding:34px">Aucune réponse configurée. Cliquez sur « + Ajouter une réponse ».</td></tr>';
+    return;
+  }
+
+  const typeLabels = { contains: 'Contient', exact: 'Exact', starts_with: 'Commence par' };
+  tbody.innerHTML = allBotRules.map(r => {
+    const active = !!r.is_active;
+    const accLabel = r.account_id ? esc(r.account_name || `Compte #${r.account_id}`) : 'Tous les comptes';
+    let mediaBadge = '';
+    if (r.media_path) {
+      const mUrl = `/api/bot/rules/${r.id}/media`;
+      const mime = r.media_mime || '';
+      const fname = r.media_name || 'fichier';
+      if (mime.startsWith('image/')) {
+        mediaBadge = `<div style="margin-top:6px"><img src="${mUrl}" onclick="openBotRuleMedia(${r.id})" style="max-width:110px;max-height:70px;border-radius:5px;border:1px solid var(--b2);cursor:pointer;object-fit:cover" title="Cliquer pour agrandir"/></div>`;
+      } else {
+        mediaBadge = `<div style="margin-top:5px"><button type="button" class="btn btn-g sm" onclick="openBotRuleMedia(${r.id})">📎 ${esc(fname)}</button></div>`;
+      }
+    }
+
+    return `
+      <tr style="${active ? '' : 'opacity:.6'}">
+        <td style="max-width:230px">
+          <div style="font-weight:600;color:var(--amber);word-break:break-word">${esc(r.trigger_text)}</div>
+          <span class="badge bb" style="margin-top:4px">${typeLabels[r.match_type] || r.match_type}</span>
+        </td>
+        <td><span class="badge ${r.account_id ? 'ba' : 'bgr'}">${accLabel}</span></td>
+        <td style="max-width:340px">
+          ${r.reply_text ? `<div style="white-space:pre-wrap;word-break:break-word;font-size:12.5px">${esc(r.reply_text)}</div>` : '<span class="xsm dim">(Média seul)</span>'}
+          ${mediaBadge}
+        </td>
+        <td>
+          <span class="badge ${active ? 'bg' : 'ba'}">${active ? '▶ Actif' : '⏸ Suspendu'}</span>
+          <div class="xsm dim" style="margin-top:4px">${r.hit_count || 0} envoi(s)</div>
+        </td>
+        <td>
+          <div class="flex g8" style="flex-wrap:wrap">
+            <button class="btn ${active ? 'btn-w' : 'btn-s'} sm" title="${active ? 'Suspendre cette réponse' : 'Activer cette réponse'}" onclick="toggleBotRule(${r.id}, ${active ? 'false' : 'true'})">
+              ${active ? '⏸ Suspendre' : '▶ Activer'}
+            </button>
+            <button class="btn btn-g sm" title="Modifier" onclick="openBotModal(${r.id})">✎</button>
+            <button class="btn btn-d sm" title="Supprimer" onclick="deleteBotRule(${r.id})">✕</button>
+          </div>
+        </td>
+      </tr>`;
+  }).join('');
+}
+
+function openBotRuleMedia(id) {
+  const r = allBotRules.find(x => x.id === id);
+  if (!r || !r.media_path) return;
+  openMediaViewer(`/api/bot/rules/${r.id}/media`, r.media_name || 'fichier', r.media_mime || '');
+}
+
+function openBotModal(id = null) {
+  renderBotAccounts();
+  const r = id ? allBotRules.find(x => x.id === id) : null;
+  document.getElementById('bot-modal-title').textContent = r ? 'Modifier la réponse Bot' : 'Ajouter une réponse Bot';
+  document.getElementById('bm-id').value = r ? r.id : '';
+  document.getElementById('bm-account').value = r && r.account_id ? String(r.account_id) : '';
+  document.getElementById('bm-match-type').value = r ? (r.match_type || 'contains') : 'contains';
+  document.getElementById('bm-trigger').value = r ? (r.trigger_text || '') : '';
+  document.getElementById('bm-reply').value = r ? (r.reply_text || '') : '';
+  document.getElementById('bm-active').value = r ? (r.is_active ? '1' : '0') : '1';
+  document.getElementById('bm-remove-media').value = '0';
+  document.getElementById('bot-modal-alert').innerHTML = '';
+
+  const fileInp = document.getElementById('bm-media-input');
+  if (fileInp) fileInp.value = '';
+  document.getElementById('bm-media-preview').innerHTML =
+    '<div class="up-icon" style="font-size:20px;margin-bottom:4px">📎</div><div class="up-sub">Choisir une photo, vidéo, audio, PDF ou document (optionnel)</div>';
+
+  const exWrap = document.getElementById('bm-existing-media');
+  if (r && r.media_path) {
+    exWrap.style.display = 'flex';
+    document.getElementById('bm-existing-name').textContent = '📎 Média actuel : ' + (r.media_name || 'fichier');
+  } else {
+    exWrap.style.display = 'none';
+  }
+
+  document.getElementById('bot-rule-modal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('bm-trigger').focus(), 50);
+}
+
+function closeBotModal() {
+  document.getElementById('bot-rule-modal').classList.add('hidden');
+}
+
+function removeExistingBotMedia() {
+  document.getElementById('bm-remove-media').value = '1';
+  document.getElementById('bm-existing-media').style.display = 'none';
+}
+
+function previewBotMedia(inp) {
+  const f = inp.files?.[0];
+  const prev = document.getElementById('bm-media-preview');
+  if (!f) {
+    prev.innerHTML = '<div class="up-icon" style="font-size:20px;margin-bottom:4px">📎</div><div class="up-sub">Choisir une photo, vidéo, audio, PDF ou document (optionnel)</div>';
+    return;
+  }
+  const kb = Math.max(1, Math.round(f.size / 1024));
+  if (f.type && f.type.startsWith('image/')) {
+    const r = new FileReader();
+    r.onload = (e) => {
+      prev.innerHTML = `<img src="${e.target.result}" style="max-height:90px;border-radius:4px"><div class="fhint">${esc(f.name)} (${kb} Ko)</div>`;
+    };
+    r.readAsDataURL(f);
+  } else {
+    prev.innerHTML = `<div style="font-weight:600;color:var(--amber)">📎 ${esc(f.name)} (${kb} Ko)</div>`;
+  }
+}
+
+async function saveBotRule() {
+  const id = document.getElementById('bm-id').value;
+  const trigger_text = document.getElementById('bm-trigger').value.trim();
+  const reply_text = document.getElementById('bm-reply').value.trim();
+  const account_id = document.getElementById('bm-account').value;
+  const match_type = document.getElementById('bm-match-type').value;
+  const is_active = document.getElementById('bm-active').value;
+  const remove_media = document.getElementById('bm-remove-media').value;
+  const file = document.getElementById('bm-media-input').files?.[0];
+
+  if (!trigger_text) {
+    return showAlert('bot-modal-alert', 'err', '✕ Le mot ou la phrase déclencheur est obligatoire');
+  }
+
+  const fd = new FormData();
+  fd.append('account_id', account_id);
+  fd.append('trigger_text', trigger_text);
+  fd.append('match_type', match_type);
+  fd.append('reply_text', reply_text);
+  fd.append('is_active', is_active);
+  fd.append('remove_media', remove_media);
+  if (file) fd.append('media', file);
+
+  try {
+    const res = await fetch(id ? `/api/bot/rules/${id}` : '/api/bot/rules', {
+      method: id ? 'PUT' : 'POST',
+      body: fd,
+    });
+    if (res.status === 401) { window.location.href = '/login'; return; }
+    const d = await res.json();
+    if (!d.success) throw new Error(d.error || 'Erreur lors de la sauvegarde');
+    closeBotModal();
+    await loadBotRules();
+    showAlert('bot-alert', 'ok', id ? '✓ Réponse Bot modifiée' : '✓ Réponse Bot ajoutée');
+  } catch (e) {
+    showAlert('bot-modal-alert', 'err', '✕ ' + e.message);
+  }
+}
+
+async function toggleBotRule(id, nextActive) {
+  try {
+    await api('PATCH', `/bot/rules/${id}/toggle`, { is_active: nextActive });
+    await loadBotRules();
+  } catch (e) {
+    showAlert('bot-alert', 'err', '✕ ' + e.message);
+  }
+}
+
+async function bulkToggleBotRules(active) {
+  const accId = document.getElementById('bot-filter-acc')?.value || '';
+  const msg = active ? 'Activer toutes les réponses affichées ?' : 'Suspendre toutes les réponses affichées ?';
+  if (!confirm(msg)) return;
+  try {
+    await api('POST', '/bot/rules/bulk-toggle', { active, account_id: accId || null });
+    await loadBotRules();
+    showAlert('bot-alert', 'ok', active ? '▶ Réponses activées' : '⏸ Réponses suspendues');
+  } catch (e) {
+    showAlert('bot-alert', 'err', '✕ ' + e.message);
+  }
+}
+
+async function deleteBotRule(id) {
+  if (!confirm('Supprimer définitivement cette réponse Bot ?')) return;
+  try {
+    await api('DELETE', `/bot/rules/${id}`);
+    await loadBotRules();
+    showAlert('bot-alert', 'ok', '✓ Réponse supprimée');
+  } catch (e) {
+    showAlert('bot-alert', 'err', '✕ ' + e.message);
+  }
+}
+
+async function testBotMatch() {
+  const account_id = document.getElementById('bot-test-acc')?.value || 1;
+  const message = document.getElementById('bot-test-msg')?.value.trim() || '';
+  const out = document.getElementById('bot-test-result');
+  if (!message) {
+    if (out) out.innerHTML = '<span style="color:var(--t3)">Saisissez une phrase de test ci-dessus.</span>';
+    return;
+  }
+  try {
+    const d = await api('POST', '/bot/test', { account_id, message });
+    if (d.matched) {
+      out.innerHTML = `<span style="color:var(--green)">✓ Correspondance trouvée : <b>${esc(d.matched.trigger_text)}</b> → « ${esc(d.matched.reply_text || d.matched.media_name || 'Média')} »</span>`;
+    } else {
+      out.innerHTML = `<span style="color:var(--amber)">Aucune règle active ne correspond à « ${esc(message)} » pour ce compte.</span>`;
+    }
+  } catch (e) {
+    if (out) out.innerHTML = `<span style="color:var(--red)">✕ ${esc(e.message)}</span>`;
+  }
+}
